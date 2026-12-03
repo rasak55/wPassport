@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -e
+
+ACTION=$(zenity --list \
+    --title="WD Passport Security" \
+    --text="Select an action for your Western Digital My Passport drive:" \
+    --radiolist \
+    --column="Select" --column="Action" --column="Description" \
+    TRUE "unlock" "Unlock & Mount Encrypted WD Passport Drive" \
+    FALSE "status" "Check Drive Encryption & Lock Status" \
+    FALSE "change" "Set, Change, or Remove Drive Password" \
+    --width=520 --height=280 2>/dev/null || true)
+
+if [ -z "$ACTION" ]; then
+    exit 0
+fi
+
+case "$ACTION" in
+    status)
+        OUT=$(pkexec /usr/local/bin/wdpassport-utils.py 2>&1) || {
+            zenity --error --no-markup --title="WD Passport Security" --text="$OUT" --width=420 2>/dev/null
+            exit 1
+        }
+        zenity --info --no-markup --title="WD Passport Security - Drive Status" --text="$OUT" --width=420 2>/dev/null
+        ;;
+    unlock)
+        PASS=$(zenity --password --title="WD Passport Security - Unlock Drive" 2>/dev/null || true)
+        if [ -z "$PASS" ]; then
+            exit 0
+        fi
+        OUT=$(printf "%s\n" "$PASS" | pkexec /usr/bin/python3 -c '
+import sys, getpass
+pwd = sys.stdin.readline().rstrip("\r\n")
+getpass.getpass = lambda prompt="": pwd
+sys.argv = ["/usr/local/bin/wdpassport-utils.py", "-u", "-m"]
+with open("/usr/local/bin/wdpassport-utils.py") as f:
+    code = compile(f.read(), "/usr/local/bin/wdpassport-utils.py", "exec")
+    exec(code, {"__name__": "__main__"})
+' 2>&1) || {
+            zenity --error --no-markup --title="WD Passport Security - Unlock Failed" --text="$OUT" --width=450 2>/dev/null
+            exit 1
+        }
+        zenity --info --no-markup --title="WD Passport Security" --text="$OUT" --width=450 2>/dev/null
+        ;;
+    change)
+        CMD="echo '=== WD Passport Security: Change / Remove Password ==='; sudo /usr/local/bin/wdpassport-utils.py -c; echo ''; read -p 'Press Enter to close...'"
+        if command -v ptyxis >/dev/null 2>&1; then
+            ptyxis --new-window -- bash -c "$CMD" 2>/dev/null
+        elif command -v gnome-terminal >/dev/null 2>&1; then
+            gnome-terminal -- bash -c "$CMD" 2>/dev/null
+        elif command -v xterm >/dev/null 2>&1; then
+            xterm -e "bash -c \"$CMD\"" 2>/dev/null
+        else
+            zenity --info --no-markup --title="WD Passport Security" --text="Please run in terminal:\nsudo /usr/local/bin/wdpassport-utils.py -c" --width=400 2>/dev/null
+        fi
+        ;;
+esac

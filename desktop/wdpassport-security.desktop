@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=WD Passport Security
+Comment=Unlock and manage Western Digital My Passport hardware encryption
+Exec=/usr/local/bin/wdpassport-security-gui
+Icon=drive-harddisk-usb
+Terminal=false
+Type=Application
+Categories=System;Utility;Filesystem;
+Keywords=WD;Western Digital;Passport;Security;Unlock;Encryption;
